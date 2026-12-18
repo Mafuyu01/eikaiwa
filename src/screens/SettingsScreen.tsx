@@ -3,6 +3,7 @@ import { listModels, type ModelInfo } from '../gemini'
 import { getEnglishVoices, onVoicesChanged, speak } from '../speech'
 import { levelLabel } from '../labels'
 import type { Level, Settings } from '../types'
+import { TopBar } from '../components/ui'
 
 interface Props {
   settings: Settings
@@ -32,9 +33,9 @@ export default function SettingsScreen({ settings, onChange, onBack }: Props) {
       setModels(list)
       const model = list.some((m) => m.id === settings.model) ? settings.model : list[0].id
       onChange({ ...settings, apiKey, model })
-      setStatus(`✅ 接続できました（${model}）`)
+      setStatus(`接続できました — ${model}`)
     } catch (e: any) {
-      setStatus(`❌ ${e.message}`)
+      setStatus(e.message)
     } finally {
       setChecking(false)
     }
@@ -48,15 +49,10 @@ export default function SettingsScreen({ settings, onChange, onBack }: Props) {
 
   return (
     <div className="screen settings">
-      <div className="topbar">
-        <button className="link" onClick={onBack}>
-          ← 戻る
-        </button>
-        <span className="topbar-title">設定</span>
-        <span />
-      </div>
+      <TopBar left="Home" onLeft={onBack} title="設定" />
 
-      <section className="card">
+      <section className="panel">
+        <div className="eyebrow">API Key</div>
         <h3>Gemini API キー</h3>
         <ol className="steps">
           <li>
@@ -68,7 +64,7 @@ export default function SettingsScreen({ settings, onChange, onBack }: Props) {
           <li>「API キーを作成」でキーを作ってコピー</li>
           <li>下に貼り付けて「接続」</li>
         </ol>
-        <p className="notice warn">
+        <p className="notice">
           無料のまま使うため、AI Studio や Google Cloud で<b>支払い情報（請求先アカウント）は設定しないでください</b>。
           設定しなければ料金は発生せず、上限に達したら一時的に使えなくなるだけです。
         </p>
@@ -80,7 +76,7 @@ export default function SettingsScreen({ settings, onChange, onBack }: Props) {
             placeholder="API キーを貼り付け"
             autoComplete="off"
           />
-          <button className="primary" onClick={connect} disabled={checking || !key.trim()}>
+          <button className="btn-primary small" onClick={connect} disabled={checking || !key.trim()}>
             {checking ? '確認中…' : '接続'}
           </button>
         </div>
@@ -102,7 +98,8 @@ export default function SettingsScreen({ settings, onChange, onBack }: Props) {
         )}
       </section>
 
-      <section className="card">
+      <section className="panel">
+        <div className="eyebrow">Level</div>
         <h3>レベル</h3>
         {(Object.keys(levelLabel) as Level[]).map((l) => (
           <label key={l} className="radio">
@@ -112,7 +109,8 @@ export default function SettingsScreen({ settings, onChange, onBack }: Props) {
         ))}
       </section>
 
-      <section className="card">
+      <section className="panel">
+        <div className="eyebrow">Voice</div>
         <h3>AI の声</h3>
         <label>
           声
@@ -137,14 +135,14 @@ export default function SettingsScreen({ settings, onChange, onBack }: Props) {
           />
         </label>
         <button
-          className="secondary"
+          className="btn-quiet"
           onClick={() => speak("Hi! Nice to meet you. How's your day going?", settings.voiceURI, settings.speechRate)}
         >
-          🔊 試しに聞く
+          試しに聞く
         </button>
       </section>
 
-      <button className="link danger" onClick={clearAll}>
+      <button className="text-link danger" onClick={clearAll}>
         すべてのデータを削除
       </button>
     </div>

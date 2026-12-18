@@ -6,6 +6,7 @@ import { formatDate } from '../labels'
 import type { SessionRecord, Settings } from '../types'
 import FeedbackView from '../components/FeedbackView'
 import TopicCard from '../components/TopicCard'
+import { ErrorBox, SpeakerIcon, TopBar } from '../components/ui'
 
 interface Props {
   record: SessionRecord
@@ -19,6 +20,7 @@ export default function SessionDetail({ record: initial, settings, onBack, onHom
   const [tab, setTab] = useState<'feedback' | 'transcript'>(initial.feedback ? 'feedback' : 'transcript')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const partner = record.topic.aiRoleEn || 'Partner'
 
   const review = async () => {
     setBusy(true)
@@ -44,24 +46,16 @@ export default function SessionDetail({ record: initial, settings, onBack, onHom
 
   return (
     <div className="screen">
-      <div className="topbar">
-        <button className="link" onClick={onBack}>
-          ← 記録一覧
-        </button>
-        <span className="topbar-title">{formatDate(record.date)}</span>
-        <button className="link" onClick={onHome}>
-          🏠
-        </button>
-      </div>
+      <TopBar left="Records" onLeft={onBack} title={formatDate(record.date)} right="Home" onRight={onHome} />
 
       <TopicCard topic={record.topic} compact />
 
       <div className="tabs">
         <button className={tab === 'feedback' ? 'active' : ''} onClick={() => setTab('feedback')}>
-          添削
+          Review
         </button>
         <button className={tab === 'transcript' ? 'active' : ''} onClick={() => setTab('transcript')}>
-          会話の全文
+          Transcript
         </button>
       </div>
 
@@ -69,23 +63,28 @@ export default function SessionDetail({ record: initial, settings, onBack, onHom
         (record.feedback ? (
           <FeedbackView feedback={record.feedback} settings={settings} />
         ) : (
-          <div className="center">
+          <div>
             <p className="hint">この会話はまだ添削されていません。</p>
-            <button className="primary" onClick={review} disabled={busy || !record.turns.some((t) => t.role === 'user')}>
-              {busy ? '添削しています…' : '添削する'}
+            <button
+              className="btn-primary"
+              onClick={review}
+              disabled={busy || !record.turns.some((t) => t.role === 'user')}
+            >
+              {busy ? 'Reviewing…' : 'Review This Conversation'}
             </button>
           </div>
         ))}
-      {error && <div className="notice error">{error}</div>}
+      {error && <ErrorBox message={error} />}
 
       {tab === 'transcript' && (
         <div className="messages static">
           {record.turns.map((t, i) => (
-            <div key={i} className={`bubble ${t.role}`}>
-              {t.text}
+            <div key={i} className={`msg ${t.role}`}>
+              <div className="who">{t.role === 'ai' ? partner : 'You'}</div>
+              <div className="text">{t.text}</div>
               {t.role === 'ai' && (
-                <button className="replay" onClick={() => speak(t.text, settings.voiceURI, settings.speechRate)}>
-                  🔊
+                <button className="listen" onClick={() => speak(t.text, settings.voiceURI, settings.speechRate)}>
+                  <SpeakerIcon /> Listen
                 </button>
               )}
             </div>
@@ -93,7 +92,7 @@ export default function SessionDetail({ record: initial, settings, onBack, onHom
         </div>
       )}
 
-      <button className="link danger" onClick={remove}>
+      <button className="text-link danger" onClick={remove}>
         この記録を削除
       </button>
     </div>

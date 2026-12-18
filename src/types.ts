@@ -13,6 +13,8 @@ export interface Topic {
   titleJa: string
   situationJa: string
   aiRole: string
+  /** Short English name of the AI's role, e.g. "Barista" (older records may lack it). */
+  aiRoleEn?: string
   userRole: string
   goalJa: string
   openingLine: string

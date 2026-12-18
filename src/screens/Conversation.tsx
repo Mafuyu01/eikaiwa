@@ -4,6 +4,7 @@ import { loadSessions, saveSession } from '../storage'
 import { Listener, recognitionSupported, speak, stopSpeaking, unlockSpeech } from '../speech'
 import type { SessionRecord, Settings, Topic, Turn } from '../types'
 import TopicCard from '../components/TopicCard'
+import { ErrorBox, Loading, MicIcon, SpeakerIcon, StopIcon, TopBar } from '../components/ui'
 
 interface Props {
   settings: Settings
@@ -161,20 +162,22 @@ export default function Conversation({ settings, onExit, onFinished }: Props) {
   const lastIsUser = turns.length > 0 && turns[turns.length - 1].role === 'user'
   const userTurns = turns.filter((t) => t.role === 'user').length
 
+  const partner = topic?.aiRoleEn || 'Partner'
+
   if (phase === 'loading-topic' || phase === 'topic') {
     return (
       <div className="screen">
-        <TopBar title="今日のお題" onBack={onExit} />
-        {phase === 'loading-topic' && !error && <div className="loading">お題を考えています…</div>}
+        <TopBar left="Back" onLeft={onExit} title="今日のお題" />
+        {phase === 'loading-topic' && !error && <Loading en="Composing a scene" ja="お題を考えています" />}
         {error && <ErrorBox message={error} onRetry={loadTopic} />}
         {phase === 'topic' && topic && (
           <>
             <TopicCard topic={topic} />
-            <button className="primary big" onClick={begin}>
-              ▶️ この場面で話す
+            <button className="btn-primary" onClick={begin}>
+              Begin Conversation
             </button>
-            <button className="secondary" onClick={loadTopic}>
-              🔄 別のお題にする
+            <button className="btn-quiet" onClick={loadTopic}>
+              別のお題にする
             </button>
           </>
         )}
@@ -184,23 +187,34 @@ export default function Conversation({ settings, onExit, onFinished }: Props) {
 
   return (
     <div className="screen chat-screen">
-      <TopBar title={topic?.titleJa ?? ''} onBack={exit} onInfo={() => setShowTopic((v) => !v)} />
+      <TopBar left="Back" onLeft={exit} title={topic?.titleJa ?? ''} right="Scene" onRight={() => setShowTopic((v) => !v)} />
       {showTopic && topic && <TopicCard topic={topic} compact />}
 
       <div className="messages">
         {turns.map((t, i) => (
-          <div key={i} className={`bubble ${t.role}`}>
-            {t.text}
+          <div key={i} className={`msg ${t.role}`}>
+            <div className="who">{t.role === 'ai' ? partner : 'You'}</div>
+            <div className="text">{t.text}</div>
             {t.role === 'ai' && (
-              <button className="replay" aria-label="もう一度聞く" onClick={() => speak(t.text, voiceURI, speechRate)}>
-                🔊
+              <button className="listen" aria-label="もう一度聞く" onClick={() => speak(t.text, voiceURI, speechRate)}>
+                <SpeakerIcon /> Listen
               </button>
             )}
           </div>
         ))}
-        {listening && <div className="bubble user interim">{interim || '…聞いています'}</div>}
-        {thinking && <div className="bubble ai typing">…</div>}
-        {phase === 'reviewing' && <div className="loading">会話を添削しています…</div>}
+        {listening && (
+          <div className="msg user interim">
+            <div className="who">You</div>
+            <div className="text">{interim || 'Listening…'}</div>
+          </div>
+        )}
+        {thinking && (
+          <div className="msg ai">
+            <div className="who">{partner}</div>
+            <div className="text typing">…</div>
+          </div>
+        )}
+        {phase === 'reviewing' && <Loading en="Reviewing your English" ja="会話を添削しています" />}
         <div ref={bottomRef} />
       </div>
 
@@ -214,60 +228,39 @@ export default function Conversation({ settings, onExit, onFinished }: Props) {
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && sendTyped()}
-                placeholder="英語で入力…"
+                placeholder="Type in English…"
                 disabled={thinking}
               />
-              <button className="primary" onClick={sendTyped} disabled={thinking || !draft.trim()}>
-                送信
+              <button className="btn-primary small" onClick={sendTyped} disabled={thinking || !draft.trim()}>
+                Send
               </button>
             </div>
           ) : (
-            <button className={`mic ${listening ? 'on' : ''}`} onClick={toggleMic} disabled={thinking}>
-              {listening ? '⏹ 話し終わったらタップ' : '🎙️ タップして話す'}
-            </button>
-          )}
-          <div className="row small">
-            {recognitionSupported && (
-              <button className="link" onClick={() => setTyping((v) => !v)} disabled={listening}>
-                {typing ? '🎙️ 声で話す' : '⌨️ 文字で入力'}
+            <div className="mic-wrap">
+              <button
+                className={`mic ${listening ? 'on' : ''}`}
+                onClick={toggleMic}
+                disabled={thinking}
+                aria-label={listening ? '話し終わったらタップ' : 'タップして話す'}
+              >
+                {listening ? <StopIcon /> : <MicIcon />}
               </button>
+              <div className="mic-cap">{listening ? 'Tap when finished' : thinking ? 'Thinking…' : 'Tap to speak'}</div>
+            </div>
+          )}
+          <div className="control-row">
+            {recognitionSupported ? (
+              <button className="text-link" onClick={() => setTyping((v) => !v)} disabled={listening}>
+                {typing ? 'Voice' : 'Keyboard'}
+              </button>
+            ) : (
+              <span />
             )}
-            <button className="finish" onClick={finish} disabled={userTurns === 0 || thinking || listening}>
-              ✅ 終了して添削
+            <button className="text-link accent" onClick={finish} disabled={userTurns === 0 || thinking || listening}>
+              Finish &amp; Review →
             </button>
           </div>
         </div>
-      )}
-    </div>
-  )
-}
-
-function TopBar({ title, onBack, onInfo }: { title: string; onBack: () => void; onInfo?: () => void }) {
-  return (
-    <div className="topbar">
-      <button className="link" onClick={onBack}>
-        ← 戻る
-      </button>
-      <span className="topbar-title">{title}</span>
-      {onInfo ? (
-        <button className="link" onClick={onInfo}>
-          ℹ️ お題
-        </button>
-      ) : (
-        <span />
-      )}
-    </div>
-  )
-}
-
-function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
-  return (
-    <div className="notice error">
-      {message}
-      {onRetry && (
-        <button className="link" onClick={onRetry}>
-          もう一度試す
-        </button>
       )}
     </div>
   )

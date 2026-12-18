@@ -40,16 +40,16 @@ export default function Practice({ target, voiceURI, rate }: Props) {
 
   return (
     <div className="practice">
-      <div className="row small">
+      <div className="chips">
         <button className="chip" onClick={() => speak(target, voiceURI, rate)}>
-          🔊 聞く
+          Listen
         </button>
         <button className="chip" onClick={() => speak(target, voiceURI, rate * 0.7)}>
-          🐢 ゆっくり
+          Slow
         </button>
         {recognitionSupported && (
           <button className={`chip ${listening ? 'on' : ''}`} onClick={toggle}>
-            {listening ? '⏹ 終わったらタップ' : '🎙️ 言ってみる'}
+            {listening ? 'Done' : 'Try it'}
           </button>
         )}
       </div>
@@ -61,11 +61,11 @@ export default function Practice({ target, voiceURI, rate }: Props) {
             </span>
           ))}
           <div className="hint">
-            {allOk ? '👏 全部聞き取れました！' : '赤い単語がうまく聞き取られませんでした。'}（聞こえた文: {heard}）
+            {allOk ? 'すべて聞き取れました。' : '下線の語がうまく聞き取られませんでした。'}　Heard: “{heard}”
           </div>
         </div>
       )}
-      {listening && <div className="hint">{heard || '…聞いています'}</div>}
+      {listening && <div className="hint">{heard || 'Listening…'}</div>}
       {error && <div className="hint error-text">{error}</div>}
     </div>
   )

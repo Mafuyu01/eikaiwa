@@ -124,11 +124,12 @@ const topicSchema = {
     titleJa: S('Japanese title'),
     situationJa: S('2–3 sentence description of the situation, in Japanese'),
     aiRole: S('Who the AI plays, in Japanese (e.g. カフェの店員)'),
+    aiRoleEn: S('Who the AI plays, 1–2 English words (e.g. Barista)'),
     userRole: S('Who the learner plays, in Japanese'),
     goalJa: S('What the learner should try to accomplish, in Japanese'),
     openingLine: S('The first line the AI says, in English, in character'),
   },
-  required: ['title', 'titleJa', 'situationJa', 'aiRole', 'userRole', 'goalJa', 'openingLine'],
+  required: ['title', 'titleJa', 'situationJa', 'aiRole', 'aiRoleEn', 'userRole', 'goalJa', 'openingLine'],
 }
 
 export async function generateTopic(
