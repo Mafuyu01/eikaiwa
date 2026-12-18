@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="0" fill="#2f6fed"/>
+  <path d="M96 130h250a50 50 0 0 1 50 50v120a50 50 0 0 1-50 50H210l-74 60v-60H96a50 50 0 0 1-50-50V180a50 50 0 0 1 50-50z" fill="#fff"/>
+  <path d="M300 250h110a50 50 0 0 1 50 50v80a50 50 0 0 1-50 50h-10v46l-58-46h-42a50 50 0 0 1-50-50v-30h46a70 70 0 0 0 70-70z" fill="#ffd24d"/>
+  <text x="196" y="270" font-family="Helvetica, Arial, sans-serif" font-size="110" font-weight="700" fill="#2f6fed" text-anchor="middle">Hi!</text>
+</svg>
