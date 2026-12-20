@@ -2,7 +2,17 @@ import type { Feedback, Level, Topic, Turn } from './types'
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta'
 
-export class GeminiError extends Error {}
+export class GeminiError extends Error {
+  constructor(
+    message: string,
+    readonly status = 0,
+  ) {
+    super(message)
+  }
+}
+
+const RETRYABLE = new Set([500, 502, 503, 504])
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 const levelText: Record<Level, string> = {
   beginner:
@@ -20,23 +30,46 @@ function friendlyError(status: number, message: string): string {
     return 'APIキーが正しくないようです。設定画面でキーを確認してください。'
   if (status === 403) return 'APIキーにこの操作の権限がありません。設定画面でキーを確認してください。'
   if (status === 404) return 'モデルが見つかりません。設定画面でモデルを選び直してください。'
-  if (status >= 500) return 'Gemini側で一時的なエラーが起きました。もう一度お試しください。'
-  return `エラーが発生しました（${status}）: ${message}`
+  if (status === 503)
+    return 'Gemini が混み合っていて応答できませんでした。自動で再試行と別モデルへの切り替えも試しましたが、つながりませんでした。少し時間をおいてもう一度お試しください。'
+  if (status >= 500)
+    return 'Gemini 側でエラーが起きました。自動で再試行と別モデルへの切り替えも試しましたが、うまくいきませんでした。少し時間をおいてもう一度お試しください。'
+  return 'エラーが発生しました。'
 }
 
-async function request(apiKey: string, path: string, init?: RequestInit): Promise<any> {
-  let res: Response
-  try {
-    res = await fetch(`${BASE}/${path}`, {
-      ...init,
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-    })
-  } catch {
-    throw new GeminiError('通信できませんでした。インターネット接続を確認してください。')
+function detailLine(status: number, message: string, model?: string): string {
+  const parts = [`${status}`, model, message.slice(0, 160)].filter(Boolean)
+  return `詳細: ${parts.join(' / ')}`
+}
+
+/** Calls the API, retrying temporary server errors (overload etc.) with backoff. */
+async function request(
+  apiKey: string,
+  path: string,
+  init?: RequestInit,
+  model?: string,
+  retry = true,
+): Promise<any> {
+  const delays = retry ? [1500, 3500] : []
+  for (let attempt = 0; ; attempt++) {
+    let res: Response
+    try {
+      res = await fetch(`${BASE}/${path}`, {
+        ...init,
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      })
+    } catch {
+      throw new GeminiError('通信できませんでした。インターネット接続を確認してください。')
+    }
+    const data = await res.json().catch(() => ({}))
+    if (res.ok) return data
+    const message: string = data?.error?.message ?? ''
+    if (RETRYABLE.has(res.status) && attempt < delays.length) {
+      await sleep(delays[attempt])
+      continue
+    }
+    throw new GeminiError(`${friendlyError(res.status, message)}\n${detailLine(res.status, message, model)}`, res.status)
   }
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new GeminiError(friendlyError(res.status, data?.error?.message ?? ''))
-  return data
 }
 
 export interface ModelInfo {
@@ -70,6 +103,21 @@ function rank(id: string): number {
   return score
 }
 
+let modelCache: ModelInfo[] | null = null
+
+/** Up to two other usable models, best first, to try when the chosen one is overloaded. */
+async function fallbackModels(apiKey: string, current: string): Promise<string[]> {
+  try {
+    modelCache ??= await listModels(apiKey)
+  } catch {
+    return []
+  }
+  return modelCache
+    .map((m) => m.id)
+    .filter((id) => id !== current && /flash/.test(id) && !/(preview|exp)/.test(id))
+    .slice(0, 2)
+}
+
 interface GenerateOptions {
   apiKey: string
   model: string
@@ -94,17 +142,43 @@ async function generate(o: GenerateOptions): Promise<string> {
     generationConfig.responseMimeType = 'application/json'
     generationConfig.responseSchema = o.schema
   }
-  // 2.5 Flash thinks by default, which only adds latency for short chat replies.
-  if (!o.schema && /2\.5-flash/.test(o.model)) generationConfig.thinkingConfig = { thinkingBudget: 0 }
+  const call = (model: string, retry = true) => {
+    const config = { ...generationConfig }
+    // 2.5 Flash thinks by default, which only adds latency for short chat replies.
+    if (!o.schema && /2\.5-flash/.test(model)) config.thinkingConfig = { thinkingBudget: 0 }
+    return request(
+      o.apiKey,
+      `models/${model}:generateContent`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: o.system }] },
+          contents: merged.map((c) => ({ role: c.role, parts: [{ text: c.text }] })),
+          generationConfig: config,
+        }),
+      },
+      model,
+      retry,
+    )
+  }
 
-  const data = await request(o.apiKey, `models/${o.model}:generateContent`, {
-    method: 'POST',
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: o.system }] },
-      contents: merged.map((c) => ({ role: c.role, parts: [{ text: c.text }] })),
-      generationConfig,
-    }),
-  })
+  let data: any
+  try {
+    data = await call(o.model)
+  } catch (e) {
+    // Still failing after retries: the chosen model may be overloaded. Try other models once each.
+    if (!(e instanceof GeminiError) || !RETRYABLE.has(e.status)) throw e
+    data = undefined
+    for (const alt of await fallbackModels(o.apiKey, o.model)) {
+      try {
+        data = await call(alt, false)
+        break
+      } catch {
+        /* try the next one */
+      }
+    }
+    if (!data) throw e
+  }
   const parts = data.candidates?.[0]?.content?.parts ?? []
   const text = parts
     .filter((p: any) => !p.thought)

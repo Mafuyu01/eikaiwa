@@ -914,3 +914,15 @@ select {
   background-size: 11px 8px;
   padding-right: 38px;
 }
+
+.error-detail {
+  font-family: var(--sans);
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 6px;
+  word-break: break-word;
+}
+
+.settings .hint {
+  white-space: pre-line;
+}

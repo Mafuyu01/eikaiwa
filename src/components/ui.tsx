@@ -54,9 +54,15 @@ export function TopBar({
 }
 
 export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () => void }) {
+  const [main, ...details] = message.split('\n')
   return (
     <div className="notice error">
-      {message}
+      {main}
+      {details.map((d, i) => (
+        <div key={i} className="error-detail">
+          {d}
+        </div>
+      ))}
       {onRetry && (
         <button className="text-link" onClick={onRetry}>
           もう一度試す
